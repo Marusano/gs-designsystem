@@ -21,5 +21,13 @@ export { default as AppPageHeader }         from './components/ui/AppPageHeader.
 export { default as AppContextualHeader }   from './components/ui/AppContextualHeader.vue'
 export { default as AppFilterMenu }         from './components/ui/AppFilterMenu.vue'
 export { default as AppDataTable }          from './components/ui/AppDataTable.vue'
+export { default as AppDataCard }           from './components/ui/AppDataCard.vue'
+export { default as AppDataPoint }          from './components/ui/AppDataPoint.vue'
+export { default as AppDialog }             from './components/ui/AppDialog.vue'
+export { default as AppSnackbar }           from './components/ui/AppSnackbar.vue'
+export { default as AppStatsCard }          from './components/ui/AppStatsCard.vue'
+export { default as AppSectionHeader }      from './components/ui/AppSectionHeader.vue'
+export { default as AppContextualOverlay }  from './components/ui/AppContextualOverlay.vue'
+export { default as AppTimeFilter }         from './components/ui/AppTimeFilter.vue'
 
 export { ICONS, GROUPS } from './components/icons/index.js'
