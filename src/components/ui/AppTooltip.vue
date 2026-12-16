@@ -2,33 +2,53 @@
 /**
  * AppTooltip
  * Wraps a trigger element and shows a tooltip on hover/focus.
+ * Built on Reka UI's TooltipRoot for proper ARIA, keyboard handling,
+ * hover delay, and viewport-aware positioning.
  *
- * @prop content  Tooltip text
- * @prop variant  'light' (default) | 'dark'
- * @prop position 'top' (default) | 'bottom' | 'left' | 'right'
+ * @prop content   Tooltip text
+ * @prop variant   'light' (default) | 'dark'
+ * @prop position  'top' (default) | 'bottom' | 'left' | 'right'
+ * @prop delay     Hover delay in ms (default 400)
+ * @prop offset    Distance from trigger in px (default 6)
  *
- * Slot: trigger element (the thing the tooltip appears on)
+ * Slot: the trigger element (the thing the tooltip appears on)
  */
+import {
+  TooltipProvider,
+  TooltipRoot,
+  TooltipTrigger,
+  TooltipContent,
+} from 'reka-ui'
+
 defineProps({
   content:  { type: String, required: true },
   variant:  { type: String, default: 'light', validator: (v) => ['light', 'dark'].includes(v) },
   position: { type: String, default: 'top',   validator: (v) => ['top', 'bottom', 'left', 'right'].includes(v) },
+  delay:    { type: Number, default: 400 },
+  offset:   { type: Number, default: 6 },
 })
 </script>
 
 <template>
-  <span class="tt-anchor">
-    <slot />
-    <span :class="['tt', `tt--${variant}`, `tt--${position}`, 'tt--live']" role="tooltip">
-      {{ content }}
-    </span>
-  </span>
+  <TooltipProvider :delay-duration="delay">
+    <TooltipRoot>
+      <TooltipTrigger as-child>
+        <slot />
+      </TooltipTrigger>
+      <TooltipContent
+        :side="position"
+        :side-offset="offset"
+        :class="['gs-tt', `gs-tt--${variant}`]"
+      >
+        {{ content }}
+      </TooltipContent>
+    </TooltipRoot>
+  </TooltipProvider>
 </template>
 
-<style scoped>
-/* tooltip text — matches .tt from TooltipPage */
-.tt {
-  display: inline-block;
+<!-- Not scoped: TooltipContent is teleported to <body> by Reka UI -->
+<style>
+.gs-tt {
   padding: 5px 10px;
   border-radius: 6px;
   font-size: 12px;
@@ -37,34 +57,17 @@ defineProps({
   line-height: 1.4;
   white-space: nowrap;
   pointer-events: none;
-  position: absolute;
   z-index: 200;
-}
-.tt--dark  { background: var(--grey-100); color: #fff; }
-.tt--light { background: #fff; color: var(--grey-90); box-shadow: inset 0 0 0 1px var(--grey-20); }
 
-/* anchor — positions the tooltip */
-.tt-anchor {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
+  /* Fade in */
+  animation: gs-tt-in 120ms ease;
 }
 
-/* hidden by default, shown on hover/focus */
-.tt--live {
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 120ms, visibility 120ms;
-}
-.tt-anchor:hover .tt--live,
-.tt-anchor:focus-within .tt--live {
-  opacity: 1;
-  visibility: visible;
-}
+.gs-tt--dark  { background: var(--grey-100); color: #fff; }
+.gs-tt--light { background: var(--grey-00);  color: var(--grey-90); box-shadow: inset 0 0 0 1px var(--grey-20); }
 
-/* position variants */
-.tt--top    { bottom: calc(100% + 6px); left: 50%; transform: translateX(-50%); }
-.tt--bottom { top: calc(100% + 6px);    left: 50%; transform: translateX(-50%); }
-.tt--left   { right: calc(100% + 6px);  top: 50%;  transform: translateY(-50%); }
-.tt--right  { left: calc(100% + 6px);   top: 50%;  transform: translateY(-50%); }
+@keyframes gs-tt-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to   { opacity: 1; transform: scale(1); }
+}
 </style>
