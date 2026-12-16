@@ -1,15 +1,6 @@
 <script setup>
-/**
- * AppTabs
- *
- * @prop modelValue  Currently selected tab value
- * @prop items       Array<{ label: string, value: string | number, disabled?: boolean }>
- * @prop variant     'contained' (default) | 'borderless'
- *
- * Keyboard: Left/Right arrows move between tabs (roving tabindex).
- * Home/End jump to first/last. Selected tab is the tab-stop; others use tabindex="-1".
- */
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
+import { TabsRoot, TabsList, TabsTrigger } from 'reka-ui'
 
 const props = defineProps({
   modelValue: { required: true },
@@ -18,52 +9,33 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 
-const tabsClasses = computed(() => ['tabs', `tabs--${props.variant}`])
+const listClasses = computed(() => ['tabs', `tabs--${props.variant}`])
 
-const listRef = ref(null)
+const stringValue = computed(() => String(props.modelValue))
 
-function onKeydown(e) {
-  const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']
-  if (!keys.includes(e.key)) return
-  e.preventDefault()
-
-  const enabled = props.items.filter(t => !t.disabled)
-  if (!enabled.length) return
-  const cur = enabled.findIndex(t => t.value === props.modelValue)
-
-  let next = cur
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (cur + 1) % enabled.length
-  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (cur - 1 + enabled.length) % enabled.length
-  else if (e.key === 'Home') next = 0
-  else if (e.key === 'End') next = enabled.length - 1
-
-  if (next !== cur) {
-    emit('update:modelValue', enabled[next].value)
-    const btns = listRef.value?.querySelectorAll('[role="tab"]:not([disabled])')
-    btns?.[next]?.focus()
-  }
+function onUpdate(val) {
+  const original = props.items.find(i => String(i.value) === val)
+  emit('update:modelValue', original ? original.value : val)
 }
 </script>
 
 <template>
-  <div :class="tabsClasses" role="tablist" ref="listRef" @keydown="onKeydown">
-    <button
-      v-for="item in items"
-      :key="item.value"
-      :class="['tab', { 'tab--selected': modelValue === item.value }]"
-      role="tab"
-      :aria-selected="modelValue === item.value"
-      :tabindex="modelValue === item.value ? 0 : -1"
-      :disabled="item.disabled"
-      @click="!item.disabled && emit('update:modelValue', item.value)"
-    >
-      {{ item.label }}
-    </button>
-  </div>
+  <TabsRoot :model-value="stringValue" activation-mode="manual" @update:model-value="onUpdate">
+    <TabsList :class="listClasses">
+      <TabsTrigger
+        v-for="item in items"
+        :key="item.value"
+        :value="String(item.value)"
+        :disabled="item.disabled"
+        :class="['tab', { 'tab--selected': modelValue === item.value }]"
+      >
+        {{ item.label }}
+      </TabsTrigger>
+    </TabsList>
+  </TabsRoot>
 </template>
 
 <style scoped>
-/* matches tb-tabs / tb-tab from TabsPage */
 .tabs {
   display: flex;
   align-items: center;
@@ -104,7 +76,7 @@ function onKeydown(e) {
   border-radius: 4px;
 }
 
-.tab:hover:not(:disabled) {
+.tab:hover:not([data-disabled]) {
   background: var(--grey-10);
   color: var(--grey-90);
 }
@@ -127,7 +99,7 @@ function onKeydown(e) {
   color: var(--grey-90);
 }
 
-.tab:disabled {
+.tab[data-disabled] {
   color: var(--grey-30);
   cursor: not-allowed;
 }

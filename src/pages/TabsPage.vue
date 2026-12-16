@@ -161,7 +161,8 @@ const tabsCompact = [
           <ul class="ds-usage-list">
             <li><kbd>Tab</kbd> — moves focus to the tab group</li>
             <li><kbd>←</kbd> <kbd>→</kbd> — navigate between tabs</li>
-            <li><kbd>Enter</kbd> or <kbd>Space</kbd> — selects the focused tab</li>
+            <li><kbd>Enter</kbd> or <kbd>Space</kbd> — activates the focused tab</li>
+            <li><kbd>Home</kbd> / <kbd>End</kbd> — jump to first or last tab</li>
             <li>One tab is pre-selected by default (usually the first)</li>
           </ul>
         </div>

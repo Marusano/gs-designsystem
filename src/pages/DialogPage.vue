@@ -341,7 +341,7 @@ function closeDemo() {
         </div>
         <div class="dlg-ic">
           <div class="dlg-ic__title">Backdrop</div>
-          <p class="dlg-ic__desc">Clicking outside the dialog triggers Cancel. The dialog does not close on Escape by default — add a keydown handler in the parent if needed.</p>
+          <p class="dlg-ic__desc">Clicking outside the dialog triggers Cancel. Pressing <code>Escape</code> also closes the dialog — no additional handler needed.</p>
         </div>
       </div>
       <h3 class="ds-h3">Keyboard navigation</h3>
