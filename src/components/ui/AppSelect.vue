@@ -1,19 +1,37 @@
 <script setup>
 /**
  * AppSelect — GSFleet Design System
+ * Custom-styled select built on Reka UI's SelectRoot primitives for
+ * fully-branded option panels, keyboard navigation, and viewport-aware positioning.
  *
- * @prop {string}        label       - field label (shown above)
+ * @prop {string}        label       - field label
  * @prop {boolean}       optional    - appends "(Optional)" to label
- * @prop {string}        placeholder - empty-value option text
+ * @prop {string}        placeholder - shown when no value is selected
  * @prop {string|number} modelValue  - v-model value
- * @prop {Array}         options     - [{value, label, disabled?}]
- * @prop {string}        error       - error message (enables error state when truthy)
+ * @prop {Array}         options     - [{ value, label, disabled? }]
+ * @prop {string}        error       - error message
  * @prop {string}        hint        - helper text (hidden when error is shown)
  * @prop {boolean}       disabled
- * @prop {string}        id          - override the auto-generated id
+ * @prop {string}        id          - override auto-generated id
  * @prop {string}        forcedState - docs only: 'hover' | 'focus'
  */
 import { computed, getCurrentInstance } from 'vue'
+import {
+  SelectRoot,
+  SelectTrigger,
+  SelectValue,
+  SelectIcon,
+  SelectPortal,
+  SelectContent,
+  SelectScrollUpButton,
+  SelectViewport,
+  SelectItem,
+  SelectItemText,
+  SelectItemIndicator,
+  SelectScrollDownButton,
+} from 'reka-ui'
+
+defineOptions({ inheritAttrs: false })
 
 const props = defineProps({
   label:       String,
@@ -34,78 +52,116 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
-const uid = getCurrentInstance()?.uid ?? Math.random().toString(36).slice(2)
-const selectId = computed(() => props.id || `gs-select-${uid}`)
+const uid        = getCurrentInstance()?.uid ?? Math.random().toString(36).slice(2)
+const selectId   = computed(() => props.id || `gs-select-${uid}`)
+const hasError   = computed(() => !!props.error)
+const hasValue   = computed(() =>
+  props.modelValue !== '' && props.modelValue !== null && props.modelValue !== undefined
+)
 
-const hasError = computed(() => !!props.error)
-const hasValue = computed(() => props.modelValue !== '' && props.modelValue !== null && props.modelValue !== undefined)
+const ariaDescribedBy = computed(() => {
+  if (hasError.value && props.error) return `${selectId.value}-err`
+  if (props.hint) return `${selectId.value}-hint`
+  return undefined
+})
 
-const classes = computed(() => ({
+// Reka uses string item values; preserve original type on emit
+const selectedValue = computed(() => hasValue.value ? String(props.modelValue) : undefined)
+
+function onValueChange(val) {
+  const opt = props.options.find(o => String(o.value) === val)
+  emit('update:modelValue', opt ? opt.value : (val ?? ''))
+}
+
+const wrapperClasses = computed(() => ({
   'field':           true,
   'field--select':   true,
   'field--error':    hasError.value,
   'field--disabled': props.disabled,
-  'is-hover':        props.forcedState === 'hover',
-  'is-focus':        props.forcedState === 'focus',
+}))
+
+const triggerClasses = computed(() => ({
+  'gs-sel__trigger':     true,
+  'gs-sel__trigger--ph': !hasValue.value,
+  'gs-sel__trigger--er': hasError.value,
+  'is-hover':            props.forcedState === 'hover',
+  'is-focus':            props.forcedState === 'focus',
 }))
 </script>
 
 <template>
-  <div :class="classes">
-    <!-- Label -->
+  <div :class="wrapperClasses">
+    <!-- Label (for= links to button id — valid HTML) -->
     <label v-if="label" :for="selectId" class="field__label">
       {{ label }}<span v-if="optional" class="field__opt"> (Optional)</span>
     </label>
 
-    <!-- Control wrapper -->
-    <div class="field__ctrl">
-      <select
+    <SelectRoot
+      :model-value="selectedValue"
+      :disabled="disabled"
+      @update:model-value="onValueChange"
+    >
+      <SelectTrigger
         :id="selectId"
-        :value="modelValue"
-        :disabled="disabled"
-        :aria-invalid="hasError ? true : undefined"
-        :aria-describedby="(hasError && error ? `${selectId}-err` : null) || (hint ? `${selectId}-hint` : null) || undefined"
-        class="field__select"
-        :class="!hasValue && 'field__select--ph'"
+        :class="triggerClasses"
+        :aria-invalid="hasError ? 'true' : undefined"
+        :aria-describedby="ariaDescribedBy"
         v-bind="$attrs"
-        @change="emit('update:modelValue', $event.target.value)"
       >
-        <option value="" disabled :selected="!hasValue">{{ placeholder }}</option>
-        <option
-          v-for="opt in options"
-          :key="opt.value"
-          :value="opt.value"
-          :disabled="opt.disabled"
-        >
-          {{ opt.label }}
-        </option>
-      </select>
+        <SelectValue :placeholder="placeholder" />
+        <SelectIcon class="gs-sel__icon" aria-hidden="true">
+          <svg width="10" height="6" viewBox="0 0 10 6" fill="none">
+            <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </SelectIcon>
+      </SelectTrigger>
 
-      <!-- Custom chevron -->
-      <span class="field__chevron" aria-hidden="true">
-        <svg width="10" height="6" viewBox="0 0 10 6" fill="none">
-          <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
-      </span>
-    </div>
+      <SelectPortal>
+        <SelectContent class="gs-sel__panel" position="popper" :side-offset="4">
+          <SelectScrollUpButton class="gs-sel__scroll">
+            <svg width="10" height="6" viewBox="0 0 10 6" fill="none">
+              <path d="M9 5L5 1 1 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </SelectScrollUpButton>
+          <SelectViewport class="gs-sel__viewport">
+            <SelectItem
+              v-for="opt in options"
+              :key="opt.value"
+              :value="String(opt.value)"
+              :disabled="opt.disabled"
+              class="gs-sel__item"
+            >
+              <SelectItemText>{{ opt.label }}</SelectItemText>
+              <SelectItemIndicator class="gs-sel__check">
+                <svg width="12" height="9" viewBox="0 0 12 9" fill="none">
+                  <path d="M1 4L4.5 7.5L11 1" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </SelectItemIndicator>
+            </SelectItem>
+          </SelectViewport>
+          <SelectScrollDownButton class="gs-sel__scroll">
+            <svg width="10" height="6" viewBox="0 0 10 6" fill="none">
+              <path d="M1 1l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </SelectScrollDownButton>
+        </SelectContent>
+      </SelectPortal>
+    </SelectRoot>
 
     <!-- Helper text -->
     <p v-if="hint && !hasError" :id="`${selectId}-hint`" class="field__hint">{{ hint }}</p>
-
     <!-- Error message -->
     <p v-if="hasError" :id="`${selectId}-err`" class="field__msg" role="alert">{{ error }}</p>
   </div>
 </template>
 
 <style scoped>
-/* ── Structure ──────────────────────────────────────────────── */
 .field {
   display: flex;
   flex-direction: column;
   gap: var(--field-gap, 6px);
 }
 
-/* ── Label ──────────────────────────────────────────────────── */
 .field__label {
   display: inline-flex;
   align-items: center;
@@ -120,84 +176,160 @@ const classes = computed(() => ({
 .field--disabled .field__label { color: var(--field-disabled-label); }
 .field__opt { font-weight: 400; color: var(--grey-60); margin-left: 2px; }
 
-/* ── Control wrapper ────────────────────────────────────────── */
-.field__ctrl { position: relative; }
+.field__msg  { font-size: 13px; line-height: 1.4; color: var(--field-error-text); }
+.field__hint { font-size: 13px; line-height: 1.4; color: var(--grey-60); }
+</style>
 
-/* ── Chevron ────────────────────────────────────────────────── */
-.field__chevron {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
+<!-- Not scoped: SelectContent is teleported to <body> by Reka UI -->
+<style>
+/* ── Trigger ───────────────────────────────────────────── */
+.gs-sel__trigger {
   display: flex;
   align-items: center;
-  color: var(--grey-80);
-  pointer-events: none;
-  transition: color 120ms ease;
-}
-.field--disabled .field__chevron { color: var(--grey-40); }
-
-/* ── Select element ─────────────────────────────────────────── */
-.field__select {
-  display: block;
+  justify-content: space-between;
   width: 100%;
   height: var(--field-height, 40px);
   padding: var(--field-py, 8px) var(--field-px, 12px);
-  padding-right: 34px;   /* room for chevron */
   font-family: 'Inter', sans-serif;
   font-size: var(--field-font-size, 14px);
   font-weight: 400;
   line-height: var(--field-line-height, 16px);
   color: var(--field-text);
   background: var(--field-bg);
-  border: 1px solid var(--field-border);
+  box-shadow: inset 0 0 0 1px var(--field-border);
   border-radius: var(--field-radius, 4px);
+  border: none;
   outline: none;
-  appearance: none;
-  -webkit-appearance: none;
   cursor: pointer;
+  text-align: left;
   transition:
     background-color 120ms ease,
-    border-color 120ms ease,
     box-shadow 120ms ease;
 }
 
-/* Placeholder styling (empty value selected) */
-.field__select--ph { color: var(--field-placeholder); }
+/* Placeholder colour */
+.gs-sel__trigger--ph { color: var(--field-placeholder); }
 
-/* ── Hover ──────────────────────────────────────────────────── */
-.field:not(.field--disabled):not(.field--error) .field__select:hover,
-.is-hover:not(.field--disabled):not(.field--error) .field__select {
+/* Hover */
+.gs-sel__trigger:not(:disabled):not(.gs-sel__trigger--er):hover,
+.gs-sel__trigger.is-hover:not(:disabled):not(.gs-sel__trigger--er) {
   background: var(--field-hover-bg);
-  border-color: var(--field-hover-border);
+  box-shadow: inset 0 0 0 1px var(--field-hover-border);
 }
 
-/* ── Focus ──────────────────────────────────────────────────── */
-.field:not(.field--disabled) .field__select:focus,
-.is-focus:not(.field--disabled) .field__select {
+/* Focus */
+.gs-sel__trigger:not(:disabled):focus,
+.gs-sel__trigger.is-focus:not(:disabled) {
   background: var(--field-focus-bg);
-  border-color: var(--field-focus-border);
-  box-shadow: 0 0 0 1px var(--field-focus-border);
+  box-shadow: inset 0 0 0 2px var(--field-focus-border);
 }
 
-/* ── Error ──────────────────────────────────────────────────── */
-.field--error .field__select {
+/* Open state (Reka sets data-state="open" on the trigger) */
+.gs-sel__trigger[data-state="open"] {
+  background: var(--field-focus-bg);
+  box-shadow: inset 0 0 0 2px var(--field-focus-border);
+}
+
+/* Error */
+.gs-sel__trigger--er {
   background: var(--field-error-bg);
-  border-color: var(--field-error-border);
+  box-shadow: inset 0 0 0 1px var(--field-error-border);
 }
-.field--error .field__select:focus {
-  box-shadow: 0 0 0 1px var(--field-error-border);
+.gs-sel__trigger--er:focus,
+.gs-sel__trigger--er[data-state="open"] {
+  box-shadow: inset 0 0 0 2px var(--field-error-border);
 }
 
-/* ── Disabled ───────────────────────────────────────────────── */
-.field--disabled .field__select {
+/* Disabled */
+.gs-sel__trigger:disabled {
   background: var(--field-disabled-bg);
-  border-color: var(--field-disabled-border);
+  box-shadow: inset 0 0 0 1px var(--field-disabled-border);
   color: var(--field-disabled-text);
   cursor: not-allowed;
 }
 
-/* ── Messages ───────────────────────────────────────────────── */
-.field__msg  { font-size: 13px; line-height: 1.4; color: var(--field-error-text); }
-.field__hint { font-size: 13px; line-height: 1.4; color: var(--grey-60); }
+/* Chevron icon */
+.gs-sel__icon {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  margin-left: 8px;
+  color: var(--grey-80);
+  transition: transform 120ms ease, color 120ms ease;
+  pointer-events: none;
+}
+.gs-sel__trigger[data-state="open"] .gs-sel__icon { transform: rotate(180deg); }
+.gs-sel__trigger:disabled .gs-sel__icon { color: var(--grey-40); }
+
+/* ── Dropdown panel ────────────────────────────────────── */
+.gs-sel__panel {
+  background: var(--color-surface-default);
+  box-shadow:
+    inset 0 0 0 1px var(--grey-20),
+    0 4px 16px rgba(0, 0, 0, 0.10);
+  border-radius: var(--field-radius, 4px);
+  overflow: hidden;
+  outline: none;
+  /* width matches trigger in popper mode */
+  width: var(--reka-select-trigger-width);
+  min-width: 160px;
+  max-height: var(--reka-select-content-available-height);
+}
+
+@keyframes gs-sel-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.gs-sel__panel[data-state="open"] { animation: gs-sel-in 100ms ease; }
+
+.gs-sel__viewport { padding: 4px 0; }
+
+/* ── Option items ──────────────────────────────────────── */
+.gs-sel__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  font-family: 'Inter', sans-serif;
+  font-size: var(--field-font-size, 14px);
+  font-weight: 400;
+  line-height: 16px;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  outline: none;
+  user-select: none;
+  transition: background 80ms;
+}
+
+.gs-sel__item[data-highlighted] {
+  background: var(--grey-05);
+  color: var(--color-text-primary);
+}
+.gs-sel__item[data-disabled] {
+  color: var(--field-disabled-text);
+  cursor: not-allowed;
+  pointer-events: none;
+}
+.gs-sel__item[data-state="checked"] {
+  font-weight: 500;
+}
+
+/* Checkmark for selected item */
+.gs-sel__check {
+  display: flex;
+  align-items: center;
+  margin-left: 8px;
+  color: var(--color-accent-main);
+  flex-shrink: 0;
+}
+
+/* Scroll buttons */
+.gs-sel__scroll {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  color: var(--grey-70);
+  cursor: default;
+}
 </style>

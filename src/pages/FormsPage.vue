@@ -144,8 +144,8 @@ const SearchIconAdd = `<svg width="16" height="16" viewBox="0 0 16 16" fill="non
     <section class="ds-section">
       <h2 class="ds-h2">Dropdown — States</h2>
       <p class="ds-body">
-        Native <code>&lt;select&gt;</code> with a custom chevron overlay.
-        Inherits all field tokens.
+        Custom-styled select built on Reka UI — fully branded option panel,
+        keyboard navigation, viewport-aware positioning. Inherits all field tokens.
       </p>
       <div class="states-grid">
 
