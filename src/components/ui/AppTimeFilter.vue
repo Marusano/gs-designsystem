@@ -1,27 +1,49 @@
 <script setup>
+/**
+ * AppTimeFilter — GSFleet Design System
+ * Date / date-time / time range picker panel.
+ *
+ * Calendar grid uses Reka UI's RangeCalendarRoot primitives (the same
+ * primitives shadcn-vue calendar uses internally), giving proper keyboard
+ * navigation, ARIA grid roles, and built-in range-selection state.
+ * Quick selections, date/time inputs, and footer buttons are custom.
+ *
+ * @prop {Object}  modelValue         - { from: Date|null, to: Date|null } (v-model)
+ * @prop {string}  mode               - 'date' | 'datetime' | 'time'
+ * @prop {boolean} showQuickSelections
+ * @prop {Array}   quickSelections    - string[] or { label, value }[]
+ *
+ * Emits: update:modelValue · cancel
+ */
 import { ref, computed } from 'vue'
+import { CalendarDate, today, getLocalTimeZone } from '@internationalized/date'
+import {
+  RangeCalendarRoot,
+  RangeCalendarCell,
+  RangeCalendarCellTrigger,
+  RangeCalendarGrid,
+  RangeCalendarGridBody,
+  RangeCalendarGridHead,
+  RangeCalendarGridRow,
+  RangeCalendarHeadCell,
+  RangeCalendarHeader,
+  RangeCalendarHeading,
+  RangeCalendarNext,
+  RangeCalendarPrev,
+} from 'reka-ui'
 import AppButton from './AppButton.vue'
 import AppInput  from './AppInput.vue'
 
 const props = defineProps({
-  modelValue: {
-    type: Object,
-    default: () => ({ from: null, to: null }),
-  },
-  mode: {
-    type: String,
-    default: 'date',
-    validator: v => ['date', 'datetime', 'time'].includes(v),
-  },
-  showQuickSelections: { type: Boolean, default: true },
-  quickSelections: {
-    type: Array,
-    default: () => ['today', 'this-week', 'this-month'],
-  },
+  modelValue:         { type: Object,  default: () => ({ from: null, to: null }) },
+  mode:               { type: String,  default: 'date', validator: v => ['date','datetime','time'].includes(v) },
+  showQuickSelections:{ type: Boolean, default: true },
+  quickSelections:    { type: Array,   default: () => ['today','this-week','this-month'] },
 })
 
 const emit = defineEmits(['update:modelValue', 'cancel'])
 
+// ── Quick presets ──────────────────────────────────────────────────
 const QUICK_LABELS = {
   'today':       'Today',
   'this-week':   'This week',
@@ -29,116 +51,52 @@ const QUICK_LABELS = {
   'last-2-days': 'Last 2 days',
 }
 
-const MONTHS   = ['January','February','March','April','May','June','July','August','September','October','November','December']
-const WEEKDAYS = ['M','T','W','T','F','S','S']
-
 const normalizedQuick = computed(() =>
   props.quickSelections.map(q =>
     typeof q === 'string' ? { label: QUICK_LABELS[q] ?? q, value: q } : q
   )
 )
 
-const now = new Date()
-
-const viewYear  = ref(now.getFullYear())
-const viewMonth = ref(now.getMonth())
-
+// ── Pending state (plain JS Date objects) ──────────────────────────
 const pendingFrom = ref(props.modelValue?.from ? new Date(props.modelValue.from) : null)
 const pendingTo   = ref(props.modelValue?.to   ? new Date(props.modelValue.to)   : null)
-const selecting   = ref('from')
-
-const fromTime = ref('00:00')
-const toTime   = ref('24:00')
-
+const fromTime    = ref('00:00')
+const toTime      = ref('24:00')
 const activeQuick = ref(null)
 
-function getDays(year, month) {
-  return new Date(year, month + 1, 0).getDate()
+// ── Calendar date bridge (JS Date ↔ Reka CalendarDate) ────────────
+function toCalDate(date) {
+  if (!date) return undefined
+  return new CalendarDate(date.getFullYear(), date.getMonth() + 1, date.getDate())
+}
+function fromCalDate(cv) {
+  if (!cv) return null
+  return new Date(cv.year, cv.month - 1, cv.day)
 }
 
-function getFirstWeekday(year, month) {
-  const d = new Date(year, month, 1).getDay()
-  return d === 0 ? 6 : d - 1
-}
+// Which month the calendar shows — updated by Prev/Next and quick presets
+const viewPlaceholder = ref(toCalDate(pendingFrom.value) ?? today(getLocalTimeZone()))
 
-function isoWeek(date) {
-  const d = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()))
+// Reka's v-model: { start: CalendarDate|undefined, end: CalendarDate|undefined }
+const rekaRange = computed({
+  get: () => ({ start: toCalDate(pendingFrom.value), end: toCalDate(pendingTo.value) }),
+  set: (val) => {
+    activeQuick.value = null
+    pendingFrom.value = fromCalDate(val?.start)
+    pendingTo.value   = fromCalDate(val?.end)
+  },
+})
+
+// ── ISO week number from a Reka CalendarDate ───────────────────────
+function weekNr(date) {
+  const d = new Date(Date.UTC(date.year, date.month - 1, date.day))
   const day = d.getUTCDay() || 7
   d.setUTCDate(d.getUTCDate() + 4 - day)
   const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1))
   return Math.ceil((((d - yearStart) / 86400000) + 1) / 7)
 }
 
-function buildCal(year, month) {
-  const total    = getDays(year, month)
-  const firstDay = getFirstWeekday(year, month)
-  const flat     = []
-
-  for (let i = 0; i < firstDay; i++) flat.push(null)
-  for (let d = 1; d <= total; d++) flat.push(new Date(year, month, d))
-  while (flat.length % 7 !== 0) flat.push(null)
-
-  const rows = []
-  for (let i = 0; i < flat.length; i += 7) {
-    const days   = flat.slice(i, i + 7)
-    const anchor = days.find(d => d !== null)
-    rows.push({ weekNr: anchor ? isoWeek(anchor) : null, days })
-  }
-  return rows
-}
-
-const cal1 = computed(() => buildCal(viewYear.value, viewMonth.value))
-
-const month1Label = computed(() => `${MONTHS[viewMonth.value]} ${viewYear.value}`)
-
-function sameDay(a, b) {
-  if (!a || !b) return false
-  return a.getFullYear() === b.getFullYear() &&
-         a.getMonth()    === b.getMonth()    &&
-         a.getDate()     === b.getDate()
-}
-
-function dayClass(date) {
-  if (!date) return 'tf__day tf__day--empty'
-  const c = ['tf__day']
-  if (sameDay(date, now))               c.push('tf__day--today')
-  if (sameDay(date, pendingFrom.value)) c.push('tf__day--start')
-  if (sameDay(date, pendingTo.value))   c.push('tf__day--end')
-  if (
-    pendingFrom.value && pendingTo.value &&
-    date > pendingFrom.value && date < pendingTo.value
-  ) c.push('tf__day--range')
-  return c.join(' ')
-}
-
-function selectDay(date) {
-  if (!date) return
-  activeQuick.value = null
-  if (selecting.value === 'from') {
-    pendingFrom.value = date
-    pendingTo.value   = null
-    selecting.value   = 'to'
-  } else {
-    if (date < pendingFrom.value) {
-      pendingTo.value   = pendingFrom.value
-      pendingFrom.value = date
-    } else {
-      pendingTo.value = date
-    }
-    selecting.value = 'from'
-  }
-}
-
-function prevMonth() {
-  if (viewMonth.value === 0) { viewMonth.value = 11; viewYear.value-- }
-  else viewMonth.value--
-}
-
-function nextMonth() {
-  if (viewMonth.value === 11) { viewMonth.value = 0; viewYear.value++ }
-  else viewMonth.value++
-}
-
+// ── Quick selection handler ────────────────────────────────────────
 function applyQuick(value) {
   activeQuick.value = value
   const d = new Date(); d.setHours(0, 0, 0, 0)
@@ -161,13 +119,11 @@ function applyQuick(value) {
     pendingTo.value   = new Date(d)
   }
 
-  if (pendingFrom.value) {
-    viewYear.value  = pendingFrom.value.getFullYear()
-    viewMonth.value = pendingFrom.value.getMonth()
-  }
-  selecting.value = 'from'
+  // Jump calendar view to the from-date month
+  if (pendingFrom.value) viewPlaceholder.value = toCalDate(pendingFrom.value)
 }
 
+// ── Date text inputs (ISO string ↔ Date) ──────────────────────────
 function toISODate(date) {
   if (!date) return ''
   const y = date.getFullYear()
@@ -178,12 +134,8 @@ function toISODate(date) {
 
 const fromDateModel = computed({
   get: () => toISODate(pendingFrom.value),
-  set: v => {
-    pendingFrom.value = v ? new Date(v + 'T00:00:00') : null
-    if (v) selecting.value = 'to'
-  },
+  set: v => { pendingFrom.value = v ? new Date(v + 'T00:00:00') : null },
 })
-
 const toDateModel = computed({
   get: () => toISODate(pendingTo.value),
   set: v => { pendingTo.value = v ? new Date(v + 'T00:00:00') : null },
@@ -196,7 +148,7 @@ function cancel() { emit('cancel') }
 <template>
   <div :class="['tf', mode === 'datetime' && 'tf--datetime']">
 
-    <!-- ── Quick presets ──────────────────────────────────────── -->
+    <!-- ── Quick presets ──────────────────────────── -->
     <div v-if="showQuickSelections" class="tf__quick">
       <button
         v-for="q in normalizedQuick"
@@ -206,13 +158,13 @@ function cancel() { emit('cancel') }
       >{{ q.label }}</button>
     </div>
 
-    <!-- ── Date-only: just date inputs ───────────────────────── -->
+    <!-- ── Date inputs (date mode) ───────────────── -->
     <div v-if="mode === 'date'" class="tf__inputs">
       <AppInput label="From" type="date" size="sm" v-model="fromDateModel" style="flex:1" />
       <AppInput label="To"   type="date" size="sm" v-model="toDateModel"   style="flex:1" />
     </div>
 
-    <!-- ── Date+Time: grey band with date row + time row ─────── -->
+    <!-- ── Date + time band ───────────────────────── -->
     <div v-if="mode === 'datetime'" class="tf__band">
       <div class="tf__inputs tf__inputs--band-date">
         <AppInput label="From" type="date" size="sm" v-model="fromDateModel" style="flex:1" />
@@ -224,73 +176,98 @@ function cancel() { emit('cancel') }
       </div>
     </div>
 
-    <!-- ── Calendar ─────────────────────────────────────────────── -->
+    <!-- ── Calendar (Reka UI RangeCalendar) ──────── -->
     <div class="tf__cals">
-
-      <div class="tf__cal">
-        <!-- Nav: month label left, arrows right -->
-        <div class="tf__cal-nav-row">
-          <div class="tf__month-btn">
-            <span class="tf__month-label">{{ month1Label }}</span>
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-              <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
+      <RangeCalendarRoot
+        v-model="rekaRange"
+        :placeholder="viewPlaceholder"
+        locale="en-GB"
+        weekday-format="narrow"
+        class="tf__rcal"
+        @update:placeholder="viewPlaceholder = $event"
+        v-slot="{ weekDays, grid }"
+      >
+        <!-- Month navigation header -->
+        <RangeCalendarHeader class="tf__cal-nav-row">
+          <RangeCalendarHeading class="tf__month-label" />
           <div class="tf__arrows">
-            <button class="tf__arrow" @click="prevMonth" aria-label="Previous month">
+            <RangeCalendarPrev class="tf__arrow" aria-label="Previous month">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                 <path d="M10 12L6 8l4-4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-            </button>
-            <button class="tf__arrow" @click="nextMonth" aria-label="Next month">
+            </RangeCalendarPrev>
+            <RangeCalendarNext class="tf__arrow" aria-label="Next month">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
                 <path d="M6 12l4-4-4-4" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
-            </button>
+            </RangeCalendarNext>
           </div>
+        </RangeCalendarHeader>
+
+        <!-- One table per month (always 1 for us) -->
+        <div
+          v-for="month in grid"
+          :key="month.value.toString()"
+        >
+          <RangeCalendarGrid class="tf__cal-grid">
+            <!-- Weekday header row: week-nr placeholder + M T W T F S S -->
+            <RangeCalendarGridHead>
+              <RangeCalendarGridRow>
+                <th class="tf__wk-hdr" role="presentation" />
+                <RangeCalendarHeadCell
+                  v-for="day in weekDays"
+                  :key="day"
+                  class="tf__dh"
+                >{{ day }}</RangeCalendarHeadCell>
+              </RangeCalendarGridRow>
+            </RangeCalendarGridHead>
+
+            <!-- Data rows: ISO week number + 7 day cells -->
+            <RangeCalendarGridBody>
+              <RangeCalendarGridRow
+                v-for="(week, i) in month.rows"
+                :key="week[0].toString()"
+              >
+                <td class="tf__wk" role="presentation">{{ weekNr(week[0]) }}</td>
+                <RangeCalendarCell
+                  v-for="date in week"
+                  :key="date.toString()"
+                  :date="date"
+                  class="tf__cell"
+                >
+                  <RangeCalendarCellTrigger
+                    :day="date"
+                    :month="month.value"
+                    class="tf__day"
+                  >
+                    <span class="tf__day-bg" />
+                    <span class="tf__day-num">{{ date.day }}</span>
+                  </RangeCalendarCellTrigger>
+                </RangeCalendarCell>
+              </RangeCalendarGridRow>
+            </RangeCalendarGridBody>
+          </RangeCalendarGrid>
         </div>
-
-        <!-- Grid header (week nr + weekday labels) -->
-        <div class="tf__cal-grid">
-          <span class="tf__wk-hdr"></span>
-          <span v-for="(d, i) in WEEKDAYS" :key="i" class="tf__dh">{{ d }}</span>
-
-          <!-- Data rows -->
-          <template v-for="row in cal1" :key="row.weekNr">
-            <span class="tf__wk">{{ row.weekNr }}</span>
-            <button
-              v-for="(date, i) in row.days"
-              :key="i"
-              :class="dayClass(date)"
-              :disabled="!date"
-              @click="selectDay(date)"
-            >
-              <span class="tf__day-bg" />
-              <span class="tf__day-num">{{ date?.getDate() }}</span>
-            </button>
-          </template>
-        </div>
-      </div>
-
+      </RangeCalendarRoot>
     </div>
 
-    <!-- ── Time-only: time inputs below calendar ────────────── -->
+    <!-- ── Time-only inputs ───────────────────────── -->
     <div v-if="mode === 'time'" class="tf__inputs tf__inputs--time">
       <AppInput label="From" type="time" size="sm" v-model="fromTime" style="flex:1" />
       <AppInput label="To"   type="time" size="sm" v-model="toTime"   style="flex:1" />
     </div>
 
-    <!-- ── Footer ────────────────────────────────────────────── -->
+    <!-- ── Footer ─────────────────────────────────── -->
     <div class="tf__footer">
       <AppButton variant="secondary" size="md" style="width:108px" @click="cancel">Cancel</AppButton>
-      <AppButton variant="primary"   size="md" style="flex:1"     @click="apply">Apply changes</AppButton>
+      <AppButton variant="primary"   size="md" style="flex:1"      @click="apply">Apply changes</AppButton>
     </div>
 
   </div>
 </template>
 
 <style scoped>
-/* ── Panel ──────────────────────────────────────────────────── */
+/* ── Panel ──────────────────────────────────────── */
 .tf {
   display: inline-flex;
   flex-direction: column;
@@ -302,8 +279,9 @@ function cancel() { emit('cancel') }
   font-family: 'Inter', sans-serif;
   overflow: hidden;
 }
+.tf--datetime { gap: 0; }
 
-/* ── Quick presets ──────────────────────────────────────────── */
+/* ── Quick presets ──────────────────────────────── */
 .tf__quick {
   display: flex;
   align-items: center;
@@ -311,7 +289,6 @@ function cancel() { emit('cancel') }
   gap: 8px;
   padding: 16px;
 }
-
 .tf__chip {
   display: flex;
   align-items: center;
@@ -330,55 +307,28 @@ function cancel() { emit('cancel') }
   border: none;
   transition: background 100ms, color 100ms, box-shadow 100ms;
 }
+.tf__chip:hover         { background: var(--grey-05); }
+.tf__chip--active       { background: var(--indigo-100); color: var(--grey-00); box-shadow: none; }
+.tf__chip--active:hover { background: var(--indigo-100); color: var(--grey-00); }
 
-.tf__chip:hover {
-  background: var(--grey-05);
-}
-
-.tf__chip--active {
-  background: var(--indigo-100);
-  color: var(--grey-00);
-  box-shadow: none;
-}
-
-.tf__chip--active:hover {
-  background: var(--indigo-100);
-  color: var(--grey-00);
-}
-
-/* ── Date / time inputs ─────────────────────────────────────── */
-.tf--datetime {
-  gap: 0;
-}
-
+/* ── Date / time inputs ─────────────────────────── */
 .tf__inputs {
   display: flex;
   gap: 8px;
   padding: 8px;
   background: var(--grey-05);
 }
+.tf__band                { background: var(--grey-05); display: flex; flex-direction: column; }
+.tf__inputs--band-date   { padding: 8px 8px 0; }
+.tf__inputs--band-time   { padding: 4px 8px 8px; }
 
-/* ── Date+Time grey band ────────────────────────────────────── */
-.tf__band {
-  background: var(--grey-05);
-  display: flex;
-  flex-direction: column;
-}
+/* ── Calendar container ─────────────────────────── */
+.tf__cals { padding: 0 8px; }
 
-.tf__inputs--band-date {
-  padding: 8px 8px 0;
-}
+/* RangeCalendarRoot element — just a layout wrapper */
+.tf__rcal { display: block; outline: none; }
 
-.tf__inputs--band-time {
-  padding: 4px 8px 8px;
-}
-
-/* ── Calendar container ─────────────────────────────────────── */
-.tf__cals {
-  padding: 0 8px;
-}
-
-/* ── Calendar nav row ───────────────────────────────────────── */
+/* ── Month navigation header ────────────────────── */
 .tf__cal-nav-row {
   display: flex;
   align-items: center;
@@ -386,30 +336,14 @@ function cancel() { emit('cancel') }
   padding: 0 4px;
   height: 40px;
 }
-
-.tf__month-btn {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: 4px;
-  color: var(--grey-60);
-}
-
 .tf__month-label {
   font-size: 14px;
   font-weight: 600;
   color: var(--grey-90);
   font-family: 'Inter', sans-serif;
+  padding: 8px 12px;
 }
-
-.tf__month-btn svg { color: var(--grey-60); flex-shrink: 0; }
-
-.tf__arrows {
-  display: flex;
-  align-items: center;
-}
-
+.tf__arrows { display: flex; align-items: center; }
 .tf__arrow {
   width: 40px;
   height: 40px;
@@ -423,74 +357,66 @@ function cancel() { emit('cancel') }
   color: var(--grey-60);
   transition: background 80ms, color 80ms;
 }
-
 .tf__arrow:hover { background: var(--grey-05); color: var(--grey-90); }
+.tf__arrow[data-disabled] { opacity: 0.3; cursor: not-allowed; }
 
-/* ── Calendar grid ──────────────────────────────────────────── */
+/* ── Calendar grid table ────────────────────────── */
 .tf__cal-grid {
-  display: grid;
-  grid-template-columns: 40px repeat(7, 40px); /* week-nr col + 7 day cols */
+  border-collapse: collapse;
+  table-layout: fixed;
+  width: 320px; /* 8 × 40px */
 }
 
-.tf__wk-hdr {
-  width: 40px;
-  height: 40px;
-}
+/* Column headers and week-nr header */
+.tf__wk-hdr, .tf__wk { width: 40px; height: 40px; }
+.tf__dh, .tf__cell   { width: 40px; padding: 0; }
 
+.tf__wk-hdr { }
+.tf__wk {
+  text-align: center;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--grey-40);
+  font-family: 'Inter', sans-serif;
+}
 .tf__dh {
-  width: 40px;
   height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  text-align: center;
   font-size: 14px;
   font-weight: 400;
   color: var(--grey-90);
   font-family: 'Inter', sans-serif;
 }
 
-.tf__wk {
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--grey-40);
-  font-family: 'Inter', sans-serif;
-}
+/* ── Day cell trigger ───────────────────────────── */
+.tf__cell { position: relative; }
 
-/* ── Day cell ───────────────────────────────────────────────── */
 .tf__day {
-  width: 40px;
-  height: 40px;
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: none;
-  border: none;
+  width: 40px;
+  height: 40px;
   padding: 0;
+  border: none;
+  background: none;
   cursor: pointer;
+  outline: none;
+  font-family: inherit;
 }
+.tf__day[data-disabled]    { pointer-events: none; cursor: default; }
+.tf__day[data-outside-view]{ visibility: hidden;   pointer-events: none; }
 
-.tf__day--empty,
-.tf__day[disabled] {
-  pointer-events: none;
-  cursor: default;
-}
-
-/* Background circle (for selected states and range fill) */
+/* Background layer: range fill (half/full tint behind the circle) */
 .tf__day-bg {
   position: absolute;
   inset: 0;
-  border-radius: 0;
   pointer-events: none;
   transition: background 80ms;
 }
 
-/* Number label */
+/* Number label: the visible circle */
 .tf__day-num {
   position: relative;
   z-index: 1;
@@ -507,54 +433,52 @@ function cancel() { emit('cancel') }
   transition: background 80ms, color 80ms, box-shadow 80ms;
 }
 
-/* Hover on plain days */
-.tf__day:not(.tf__day--empty):not([disabled]):not(.tf__day--start):not(.tf__day--end):hover .tf__day-num {
+/* Hover on plain (unselected, non-disabled) days */
+.tf__day:not([data-disabled]):not([data-outside-view]):not([data-selected]):hover .tf__day-num,
+.tf__day[data-focused]:not([data-selected]) .tf__day-num {
   background: var(--grey-10);
 }
 
-/* Today: outline circle on the number */
-.tf__day--today .tf__day-num {
+/* Today: outline ring on the number circle */
+.tf__day[data-today]:not([data-selected]) .tf__day-num {
   box-shadow: inset 0 0 0 2px var(--grey-50);
-  font-weight: 400;
 }
 
-/* Range interior: light blue tint across the full cell bg */
-.tf__day--range .tf__day-bg {
+/* ── Range states (Reka uses data-selection-start / data-selection-end) ── */
+
+/* Range interior: light blue tint across full cell */
+.tf__day[data-selected]:not([data-selection-start]):not([data-selection-end]) .tf__day-bg {
   background: var(--blue-azure-10);
 }
-
-.tf__day--range .tf__day-num {
+.tf__day[data-selected]:not([data-selection-start]):not([data-selection-end]) .tf__day-num {
   color: var(--grey-90);
 }
 
-/* Start: full circle on day-num, right-half range bg on cell */
-.tf__day--start .tf__day-bg {
+/* Range start: dark circle + right-half tint behind it */
+.tf__day[data-selection-start] .tf__day-bg {
   background: linear-gradient(to right, transparent 50%, var(--blue-azure-10) 50%);
 }
-
-.tf__day--start .tf__day-num {
+.tf__day[data-selection-start] .tf__day-num {
   background: var(--indigo-100);
   color: var(--grey-00);
-  font-weight: 400;
 }
 
-/* End: full circle on day-num, left-half range bg on cell */
-.tf__day--end .tf__day-bg {
+/* Range end: dark circle + left-half tint behind it */
+.tf__day[data-selection-end] .tf__day-bg {
   background: linear-gradient(to left, transparent 50%, var(--blue-azure-10) 50%);
 }
-
-.tf__day--end .tf__day-num {
+.tf__day[data-selection-end] .tf__day-num {
   background: var(--indigo-100);
   color: var(--grey-00);
-  font-weight: 400;
 }
 
-/* Single-day selection: start === end, no half-bg */
-.tf__day--start.tf__day--end .tf__day-bg {
-  background: none;
-}
+/* Single-day selection: start === end → no half-bg, full circle */
+.tf__day[data-selection-start][data-selection-end] .tf__day-bg { background: none; }
 
-/* ── Footer ─────────────────────────────────────────────────── */
+/* Disabled day number */
+.tf__day[data-disabled] .tf__day-num { color: var(--grey-30); }
+
+/* ── Footer ─────────────────────────────────────── */
 .tf__footer {
   display: flex;
   align-items: center;
