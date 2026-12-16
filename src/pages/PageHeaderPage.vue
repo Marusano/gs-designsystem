@@ -27,8 +27,8 @@ const IconDots        = `<svg width="16" height="16" viewBox="0 0 16 16" fill="c
           subtitle="Welcome back to Fleet Manager"
         >
           <template #actions>
-            <AppButton variant="tertiary" size="md">Button label here</AppButton>
-            <AppButton variant="primary"  size="md">
+            <AppButton variant="tertiary" size="sm">Button label here</AppButton>
+            <AppButton variant="primary"  size="sm">
               Add new
               <template #icon-right><span v-html="IconChevronDown" /></template>
             </AppButton>
@@ -46,8 +46,8 @@ const IconDots        = `<svg width="16" height="16" viewBox="0 0 16 16" fill="c
           :logo="true"
         >
           <template #actions>
-            <AppButton variant="tertiary" size="md">Button label here</AppButton>
-            <AppButton variant="primary"  size="md">
+            <AppButton variant="tertiary" size="sm">Button label here</AppButton>
+            <AppButton variant="primary"  size="sm">
               Add new
               <template #icon-right><span v-html="IconChevronDown" /></template>
             </AppButton>
@@ -69,8 +69,8 @@ const IconDots        = `<svg width="16" height="16" viewBox="0 0 16 16" fill="c
           subtitle="Your fleet in one place"
         >
           <template #actions>
-            <AppButton variant="tertiary" size="md">Button label here</AppButton>
-            <AppButton variant="primary"  size="md">
+            <AppButton variant="tertiary" size="sm">Button label here</AppButton>
+            <AppButton variant="primary"  size="sm">
               Add new
               <template #icon-right><span v-html="IconChevronDown" /></template>
             </AppButton>
@@ -87,12 +87,12 @@ const IconDots        = `<svg width="16" height="16" viewBox="0 0 16 16" fill="c
           subtitle="Your fleet in one place"
         >
           <template #actions>
-            <AppButton variant="tertiary" size="md">
+            <AppButton variant="tertiary" size="sm">
               Action here
               <template #icon-right><span v-html="IconChevronDown" /></template>
             </AppButton>
-            <AppButton variant="primary"  size="md">Main action here</AppButton>
-            <AppButton variant="quiet"    size="md">
+            <AppButton variant="primary"  size="sm">Main action here</AppButton>
+            <AppButton variant="quiet"    size="sm">
               <template #icon-left><span v-html="IconDots" /></template>
             </AppButton>
           </template>
@@ -113,12 +113,12 @@ const IconDots        = `<svg width="16" height="16" viewBox="0 0 16 16" fill="c
           subtitle="Subtitle here"
         >
           <template #actions>
-            <AppButton variant="tertiary" size="md">
+            <AppButton variant="tertiary" size="sm">
               Action here
               <template #icon-right><span v-html="IconChevronDown" /></template>
             </AppButton>
-            <AppButton variant="primary"  size="md">Main action here</AppButton>
-            <AppButton variant="quiet"    size="md">
+            <AppButton variant="primary"  size="sm">Main action here</AppButton>
+            <AppButton variant="quiet"    size="sm">
               <template #icon-left><span v-html="IconDots" /></template>
             </AppButton>
           </template>
@@ -133,12 +133,12 @@ const IconDots        = `<svg width="16" height="16" viewBox="0 0 16 16" fill="c
           title="Page title here"
         >
           <template #actions>
-            <AppButton variant="tertiary" size="md">
+            <AppButton variant="tertiary" size="sm">
               Action here
               <template #icon-right><span v-html="IconChevronDown" /></template>
             </AppButton>
-            <AppButton variant="primary"  size="md">Main action here</AppButton>
-            <AppButton variant="quiet"    size="md">
+            <AppButton variant="primary"  size="sm">Main action here</AppButton>
+            <AppButton variant="quiet"    size="sm">
               <template #icon-left><span v-html="IconDots" /></template>
             </AppButton>
           </template>
@@ -159,12 +159,12 @@ const IconDots        = `<svg width="16" height="16" viewBox="0 0 16 16" fill="c
           subtitle="Subtitle here if needed"
         >
           <template #actions>
-            <AppButton variant="tertiary" size="md">
+            <AppButton variant="tertiary" size="sm">
               Action here
               <template #icon-right><span v-html="IconChevronDown" /></template>
             </AppButton>
-            <AppButton variant="primary"  size="md">Main action here</AppButton>
-            <AppButton variant="quiet"    size="md">
+            <AppButton variant="primary"  size="sm">Main action here</AppButton>
+            <AppButton variant="quiet"    size="sm">
               <template #icon-left><span v-html="IconDots" /></template>
             </AppButton>
           </template>
@@ -179,12 +179,12 @@ const IconDots        = `<svg width="16" height="16" viewBox="0 0 16 16" fill="c
           title="Secondary page title here"
         >
           <template #actions>
-            <AppButton variant="tertiary" size="md">
+            <AppButton variant="tertiary" size="sm">
               Action here
               <template #icon-right><span v-html="IconChevronDown" /></template>
             </AppButton>
-            <AppButton variant="primary"  size="md">Main action here</AppButton>
-            <AppButton variant="quiet"    size="md">
+            <AppButton variant="primary"  size="sm">Main action here</AppButton>
+            <AppButton variant="quiet"    size="sm">
               <template #icon-left><span v-html="IconDots" /></template>
             </AppButton>
           </template>
@@ -200,7 +200,7 @@ const IconDots        = `<svg width="16" height="16" viewBox="0 0 16 16" fill="c
           subtitle="Subtitle here if needed"
         >
           <template #actions>
-            <AppButton variant="primary" size="md">Button label</AppButton>
+            <AppButton variant="primary" size="sm">Button label</AppButton>
           </template>
         </AppPageHeader>
       </div>
