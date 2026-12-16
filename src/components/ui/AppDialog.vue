@@ -1,5 +1,13 @@
 <script setup>
 import { computed } from 'vue'
+import {
+  DialogRoot,
+  DialogPortal,
+  DialogOverlay,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from 'reka-ui'
 import AppButton from './AppButton.vue'
 
 const props = defineProps({
@@ -34,8 +42,7 @@ const computedConfirmLabel = computed(
 )
 
 const confirmVariant = computed(() => props.type === 'danger' ? 'danger' : 'primary')
-
-const hasInfoPanel = computed(() => props.state !== 'plain')
+const hasInfoPanel   = computed(() => props.state !== 'plain')
 
 function handleConfirm() {
   emit('confirm')
@@ -46,81 +53,90 @@ function handleCancel() {
   emit('cancel')
   emit('update:modelValue', false)
 }
+
+// Called by Reka for Escape key and outside-click — both are cancel actions
+function onOpenChange(open) {
+  if (!open) {
+    emit('cancel')
+    emit('update:modelValue', false)
+  }
+}
 </script>
 
 <template>
-  <Teleport to="body">
-    <Transition name="dlg-fade">
-      <div
-        v-if="modelValue"
-        class="dlg-backdrop"
-        role="dialog"
-        aria-modal="true"
-        @click.self="handleCancel"
-      >
-        <div class="dlg">
+  <DialogRoot :open="modelValue" @update:open="onOpenChange">
+    <DialogPortal>
+      <DialogOverlay class="gs-dlg-backdrop" />
+      <DialogContent class="gs-dlg">
 
-          <!-- Head -->
-          <div class="dlg__head">
-            <h5 class="dlg__title">{{ title }}</h5>
-            <p v-if="description" class="dlg__desc">{{ description }}</p>
-            <p v-if="confirmQuestion" class="dlg__confirm-question">{{ confirmQuestion }}</p>
-          </div>
-
-          <!-- Body (form rows, contextual data) -->
-          <div v-if="$slots.default" class="dlg__body">
-            <slot />
-          </div>
-
-          <!-- Info panel -->
-          <div
-            v-if="hasInfoPanel && $slots.info"
-            :class="['dlg__info', `dlg__info--${state}`]"
-          >
-            <slot name="info" />
-          </div>
-
-          <!-- Actions -->
-          <div class="dlg__actions">
-            <AppButton variant="secondary" size="md" @click="handleCancel">
-              {{ cancelLabel }}
-            </AppButton>
-            <AppButton :variant="confirmVariant" size="md" @click="handleConfirm">
-              {{ computedConfirmLabel }}
-            </AppButton>
-          </div>
-
+        <!-- Head -->
+        <div class="gs-dlg__head">
+          <DialogTitle class="gs-dlg__title">{{ title }}</DialogTitle>
+          <DialogDescription v-if="description" class="gs-dlg__desc">
+            {{ description }}
+          </DialogDescription>
+          <p v-if="confirmQuestion" class="gs-dlg__confirm-question">
+            {{ confirmQuestion }}
+          </p>
         </div>
-      </div>
-    </Transition>
-  </Teleport>
+
+        <!-- Body (form rows, contextual data) -->
+        <div v-if="$slots.default" class="gs-dlg__body">
+          <slot />
+        </div>
+
+        <!-- Info panel -->
+        <div
+          v-if="hasInfoPanel && $slots.info"
+          :class="['gs-dlg__info', `gs-dlg__info--${state}`]"
+        >
+          <slot name="info" />
+        </div>
+
+        <!-- Actions -->
+        <div class="gs-dlg__actions">
+          <AppButton variant="secondary" size="md" @click="handleCancel">
+            {{ cancelLabel }}
+          </AppButton>
+          <AppButton :variant="confirmVariant" size="md" @click="handleConfirm">
+            {{ computedConfirmLabel }}
+          </AppButton>
+        </div>
+
+      </DialogContent>
+    </DialogPortal>
+  </DialogRoot>
 </template>
 
-<style scoped>
-.dlg-backdrop {
+<!-- Not scoped: DialogContent/DialogOverlay are teleported to <body> by Reka UI -->
+<style>
+.gs-dlg-backdrop {
   position: fixed;
   inset: 0;
   background: var(--dlg-backdrop);
-  display: flex;
-  align-items: center;
-  justify-content: center;
   z-index: 1000;
 }
 
-.dlg {
+.gs-dlg {
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
   background: var(--dlg-bg);
   border-radius: var(--dlg-radius);
   box-shadow: var(--dlg-shadow);
   width: var(--dlg-width);
   max-width: calc(100vw - 32px);
   font-family: 'Inter', sans-serif;
+  z-index: 1001;
+  outline: none;
 }
 
-.dlg__head {
+.gs-dlg__head {
   padding: 20px 24px 16px;
 }
 
-.dlg__title {
+.gs-dlg__title {
   font-size: 16px;
   font-weight: 600;
   color: var(--dlg-title-color);
@@ -128,7 +144,7 @@ function handleCancel() {
   line-height: 1.3;
 }
 
-.dlg__desc {
+.gs-dlg__desc {
   font-size: 14px;
   font-weight: 400;
   color: var(--dlg-desc-color);
@@ -136,7 +152,7 @@ function handleCancel() {
   line-height: 1.5;
 }
 
-.dlg__confirm-question {
+.gs-dlg__confirm-question {
   font-size: 14px;
   font-weight: 700;
   color: var(--dlg-title-color);
@@ -144,11 +160,11 @@ function handleCancel() {
   line-height: 1.5;
 }
 
-.dlg__body {
+.gs-dlg__body {
   padding: 0 24px 8px;
 }
 
-.dlg__info {
+.gs-dlg__info {
   margin: 0 24px 8px;
   border-radius: 4px;
   padding: 12px 16px;
@@ -157,35 +173,27 @@ function handleCancel() {
   color: var(--dlg-title-color);
 }
 
-.dlg__info--warning {
-  background: var(--dlg-info-warning-bg);
-  box-shadow: inset 0 0 0 1px var(--dlg-info-warning-border);
-}
+.gs-dlg__info--warning      { background: var(--dlg-info-warning-bg);  box-shadow: inset 0 0 0 1px var(--dlg-info-warning-border); }
+.gs-dlg__info--moderate     { background: var(--dlg-info-moderate-bg); box-shadow: inset 0 0 0 1px var(--dlg-info-moderate-border); }
+.gs-dlg__info--informational{ background: var(--dlg-info-info-bg);     box-shadow: inset 0 0 0 1px var(--dlg-info-info-border); }
 
-.dlg__info--moderate {
-  background: var(--dlg-info-moderate-bg);
-  box-shadow: inset 0 0 0 1px var(--dlg-info-moderate-border);
-}
-
-.dlg__info--informational {
-  background: var(--dlg-info-info-bg);
-  box-shadow: inset 0 0 0 1px var(--dlg-info-info-border);
-}
-
-.dlg__actions {
+.gs-dlg__actions {
   padding: 16px 24px 24px;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
 }
 
-/* Transition */
-.dlg-fade-enter-active,
-.dlg-fade-leave-active {
-  transition: opacity 0.15s ease;
+/* Enter animations via Reka's data-state attribute */
+@keyframes gs-dlg-backdrop-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
 }
-.dlg-fade-enter-from,
-.dlg-fade-leave-to {
-  opacity: 0;
+@keyframes gs-dlg-panel-in {
+  from { opacity: 0; transform: translate(-50%, -48%) scale(0.96); }
+  to   { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
+
+.gs-dlg-backdrop[data-state="open"] { animation: gs-dlg-backdrop-in 150ms ease; }
+.gs-dlg[data-state="open"]          { animation: gs-dlg-panel-in 150ms ease; }
 </style>
