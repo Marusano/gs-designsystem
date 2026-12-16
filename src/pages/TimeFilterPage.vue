@@ -84,13 +84,13 @@ function fmtRange(v) {
       <div class="tf-entry-example">
         <AppPageHeader type="secondary" title="The blue truck" subtitle="DK 123 24">
           <template #actions>
-            <AppButton variant="tertiary" size="md">
+            <AppButton variant="tertiary" size="sm">
               <template #icon-left><AppIcon name="export" :size="16" /></template>
               Export as
               <template #icon-right><AppIcon name="chevron-down" :size="16" /></template>
             </AppButton>
             <div class="tf-trigger-wrap">
-              <AppButton variant="primary" size="md" @click="showUsagePicker = !showUsagePicker">
+              <AppButton variant="primary" size="sm" @click="showUsagePicker = !showUsagePicker">
                 <template #icon-left><AppIcon name="calendar" :size="16" /></template>
                 {{ usageLabel() }}
                 <template #icon-right><AppIcon name="chevron-down" :size="16" /></template>
@@ -113,12 +113,12 @@ function fmtRange(v) {
       <div class="ds-code-block">
         <pre><code>&lt;AppPageHeader type="secondary" title="The blue truck" subtitle="DK 123 24"&gt;
   &lt;template #actions&gt;
-    &lt;AppButton variant="tertiary" size="md"&gt;
+    &lt;AppButton variant="tertiary" size="sm"&gt;
       &lt;template #icon-left&gt;&lt;AppIcon name="export" :size="16" /&gt;&lt;/template&gt;
       Export as
       &lt;template #icon-right&gt;&lt;AppIcon name="chevron-down" :size="16" /&gt;&lt;/template&gt;
     &lt;/AppButton&gt;
-    &lt;AppButton variant="primary" size="md" @click="showPicker = !showPicker"&gt;
+    &lt;AppButton variant="primary" size="sm" @click="showPicker = !showPicker"&gt;
       &lt;template #icon-left&gt;&lt;AppIcon name="calendar" :size="16" /&gt;&lt;/template&gt;
       {{ activeLabel }}  &lt;!-- e.g. "Today", "15 Jan – 22 Jan" --&gt;
       &lt;template #icon-right&gt;&lt;AppIcon name="chevron-down" :size="16" /&gt;&lt;/template&gt;

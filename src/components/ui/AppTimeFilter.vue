@@ -259,8 +259,8 @@ function cancel() { emit('cancel') }
 
     <!-- ── Footer ─────────────────────────────────── -->
     <div class="tf__footer">
-      <AppButton variant="secondary" size="md" style="width:108px" @click="cancel">Cancel</AppButton>
-      <AppButton variant="primary"   size="md" style="flex:1"      @click="apply">Apply changes</AppButton>
+      <AppButton variant="secondary" size="sm" style="width:108px" @click="cancel">Cancel</AppButton>
+      <AppButton variant="primary"   size="sm" style="flex:1"      @click="apply">Apply changes</AppButton>
     </div>
 
   </div>
