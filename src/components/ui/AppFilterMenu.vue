@@ -1,12 +1,9 @@
 <script setup>
-import { ref, computed, watch, nextTick, onUnmounted } from 'vue'
-import AppButton   from './AppButton.vue'
-import AppCheckbox from './AppCheckbox.vue'
-import AppIcon     from './AppIcon.vue'
-
 /**
  * AppFilterMenu — GSFleet Design System
  * Self-contained filter control: trigger button + multi-select dropdown + apply action.
+ * Built on Reka UI's PopoverRoot for outside-click detection, Escape handling,
+ * and viewport-aware positioning.
  *
  * @prop {string}   label      - Button label
  * @prop {Array}    options    - string[] or { value, label }[] — list of selectable options
@@ -15,9 +12,18 @@ import AppIcon     from './AppIcon.vue'
  *
  * Emits: update:modelValue (Array) — when user clicks "Apply changes"
  *
- * Keyboard: Up/Down arrows move between checkboxes; Tab/Shift+Tab cycles within the panel
- * (focus trap); Escape closes and returns focus to trigger.
+ * Keyboard: Up/Down arrows move between checkboxes; Escape closes.
  */
+import { ref, computed, watch, nextTick } from 'vue'
+import {
+  PopoverRoot,
+  PopoverTrigger,
+  PopoverPortal,
+  PopoverContent,
+} from 'reka-ui'
+import AppButton   from './AppButton.vue'
+import AppCheckbox from './AppCheckbox.vue'
+import AppIcon     from './AppIcon.vue'
 
 const props = defineProps({
   label:      { type: String,  required: true },
@@ -27,45 +33,27 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue'])
 
-// Normalise options to {value, label} objects
 const normalised = computed(() =>
   props.options.map(o => typeof o === 'string' ? { value: o, label: o } : o)
 )
 
-const root     = ref(null)
 const panelRef = ref(null)
 const open     = ref(false)
-// When forced open for docs, initialise pending from modelValue immediately
 const pending  = ref(props.forceOpen ? [...props.modelValue] : [])
 
 const isOpen   = computed(() => props.forceOpen || open.value)
 const isActive = computed(() => props.modelValue.length > 0 || isOpen.value)
 const chevron  = computed(() => isOpen.value ? 'chevron-up' : 'chevron-down')
 
-function toggle() {
-  if (open.value) {
-    close()
-  } else {
-    pending.value = [...props.modelValue]
+// Called by Reka for trigger click (toggle), Escape, and outside clicks
+function onOpenChange(val) {
+  if (props.forceOpen) return  // docs mode — panel stays open regardless
+  if (val) {
+    pending.value = [...props.modelValue]  // snapshot applied state on open
     open.value = true
-    document.addEventListener('click', onOutside, true)
+  } else {
+    open.value = false
   }
-}
-
-function close() {
-  open.value = false
-  document.removeEventListener('click', onOutside, true)
-}
-
-function closeAndReturnFocus() {
-  close()
-  nextTick(() => {
-    root.value?.querySelector('button:not([disabled])')?.focus()
-  })
-}
-
-function onOutside(e) {
-  if (root.value && !root.value.contains(e.target)) close()
 }
 
 function toggleOpt(value) {
@@ -76,137 +64,128 @@ function toggleOpt(value) {
 
 function apply() {
   emit('update:modelValue', [...pending.value])
-  closeAndReturnFocus()
+  if (!props.forceOpen) open.value = false
 }
 
-// Focus first checkbox when panel opens (skip when forceOpen is docs mode)
+function panelEl() {
+  // PopoverContent is a component; its DOM root is at $el
+  return panelRef.value?.$el ?? panelRef.value
+}
+
+// Arrow keys through checkboxes (Escape is handled by Reka)
+function onPanelKeydown(e) {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+  const checkboxes = [
+    ...(panelEl()?.querySelectorAll('input[type="checkbox"]:not([disabled])') ?? []),
+  ]
+  if (!checkboxes.length) return
+  e.preventDefault()
+  const cur = checkboxes.indexOf(document.activeElement)
+  if (e.key === 'ArrowDown') checkboxes[(cur + 1) % checkboxes.length].focus()
+  else                       checkboxes[(cur - 1 + checkboxes.length) % checkboxes.length].focus()
+}
+
+// Focus first checkbox when panel opens
 watch(open, (val) => {
-  if (val && !props.forceOpen) {
-    nextTick(() => panelRef.value?.querySelector('input[type="checkbox"]')?.focus())
-  }
+  if (val) nextTick(() => panelEl()?.querySelector('input[type="checkbox"]')?.focus())
 })
 
-// Keep pending in sync when modelValue changes while forced-open (docs use-case)
+// Keep pending in sync when modelValue changes while in docs forceOpen mode
 watch(() => props.modelValue, (val) => {
   if (props.forceOpen) pending.value = [...val]
 })
-
-function onPanelKeydown(e) {
-  if (e.key === 'Escape') {
-    e.stopPropagation()
-    closeAndReturnFocus()
-    return
-  }
-
-  const focusable = [...panelRef.value.querySelectorAll(
-    'input[type="checkbox"]:not([disabled]), button:not([disabled])'
-  )]
-  const checkboxes = focusable.filter(el => el.type === 'checkbox')
-  const cur = focusable.indexOf(document.activeElement)
-
-  if (e.key === 'ArrowDown') {
-    e.preventDefault()
-    const curCb = checkboxes.indexOf(document.activeElement)
-    if (curCb === -1) { checkboxes[0]?.focus(); return }
-    checkboxes[(curCb + 1) % checkboxes.length].focus()
-  } else if (e.key === 'ArrowUp') {
-    e.preventDefault()
-    const curCb = checkboxes.indexOf(document.activeElement)
-    if (curCb === -1) { checkboxes[checkboxes.length - 1]?.focus(); return }
-    checkboxes[(curCb - 1 + checkboxes.length) % checkboxes.length].focus()
-  } else if (e.key === 'Tab') {
-    // Focus trap: wrap at boundaries
-    if (e.shiftKey) {
-      if (cur === 0) { e.preventDefault(); focusable[focusable.length - 1]?.focus() }
-    } else {
-      if (cur === focusable.length - 1) { e.preventDefault(); focusable[0]?.focus() }
-    }
-  }
-}
-
-onUnmounted(close)
 </script>
 
 <template>
-  <div ref="root" class="fmenu">
+  <PopoverRoot :open="isOpen" @update:open="onOpenChange">
 
-    <!-- Trigger button -->
-    <AppButton
-      variant="tertiary"
-      size="sm"
-      :selected="isActive"
-      :aria-expanded="isOpen"
-      aria-haspopup="dialog"
-      @click="toggle"
-    >
-      {{ label }}
-      <template #icon-right>
-        <AppIcon :name="chevron" :size="12" />
-      </template>
-    </AppButton>
+    <PopoverTrigger as-child>
+      <AppButton
+        variant="tertiary"
+        size="sm"
+        :selected="isActive"
+        :aria-expanded="isOpen"
+        aria-haspopup="dialog"
+      >
+        {{ label }}
+        <template #icon-right>
+          <AppIcon :name="chevron" :size="12" />
+        </template>
+      </AppButton>
+    </PopoverTrigger>
 
-    <!-- Dropdown panel -->
-    <div v-if="isOpen" ref="panelRef" class="fmenu__panel" @keydown="onPanelKeydown">
-      <ul class="fmenu__list">
-        <li v-for="opt in normalised" :key="opt.value" class="fmenu__item">
-          <AppCheckbox
-            :model-value="pending.includes(opt.value)"
-            @update:model-value="toggleOpt(opt.value)"
-          >{{ opt.label }}</AppCheckbox>
-        </li>
-      </ul>
-      <div class="fmenu__footer">
-        <AppButton variant="primary" size="sm" style="width:100%" @click="apply">
-          Apply changes
-        </AppButton>
-      </div>
-    </div>
+    <PopoverPortal>
+      <PopoverContent
+        ref="panelRef"
+        side="bottom"
+        align="end"
+        :side-offset="4"
+        :trap-focus="false"
+        class="gs-fmenu__panel"
+        @keydown="onPanelKeydown"
+      >
+        <ul class="gs-fmenu__list">
+          <li v-for="opt in normalised" :key="opt.value" class="gs-fmenu__item">
+            <AppCheckbox
+              :model-value="pending.includes(opt.value)"
+              @update:model-value="toggleOpt(opt.value)"
+            >{{ opt.label }}</AppCheckbox>
+          </li>
+        </ul>
+        <div class="gs-fmenu__footer">
+          <AppButton variant="primary" size="sm" style="width:100%" @click="apply">
+            Apply changes
+          </AppButton>
+        </div>
+      </PopoverContent>
+    </PopoverPortal>
 
-  </div>
+  </PopoverRoot>
 </template>
 
-<style scoped>
-.fmenu {
-  position: relative;
-  display: inline-flex;
-}
-
-/* ── Dropdown panel ─────────────────────────────────────────── */
-.fmenu__panel {
-  position: absolute;
-  top: calc(100% + 4px);
-  right: 0;
-  z-index: 50;
+<!-- Not scoped: PopoverContent is teleported to <body> by Reka UI -->
+<style>
+.gs-fmenu__panel {
   min-width: 200px;
   background: var(--color-surface-default);
-  border: 1px solid var(--grey-30);
+  box-shadow:
+    inset 0 0 0 1px var(--grey-30),
+    0 4px 16px rgba(0, 0, 0, 0.10);
   border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.10);
   overflow: hidden;
+  outline: none;
+  z-index: 50;
 }
 
-.fmenu__list {
+/* Enter animation */
+@keyframes gs-fmenu-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.gs-fmenu__panel[data-state="open"] { animation: gs-fmenu-in 100ms ease; }
+
+.gs-fmenu__list {
   list-style: none;
   padding: 4px 0;
   margin: 0;
 }
 
-.fmenu__item {
+.gs-fmenu__item {
   display: flex;
   align-items: center;
   padding: 0 14px;
   cursor: pointer;
   transition: background 80ms;
 }
-.fmenu__item:hover { background: var(--grey-05); }
+.gs-fmenu__item:hover { background: var(--grey-05); }
 
-.fmenu__item :deep(.cb-wrapper) {
+/* Style the AppCheckbox wrapper inside the panel items */
+.gs-fmenu__item .cb-wrapper {
   width: 100%;
   padding: 8px 0;
 }
 
-/* ── Footer with action ─────────────────────────────────────── */
-.fmenu__footer {
+.gs-fmenu__footer {
   border-top: 1px solid var(--grey-10);
   padding: 8px 12px;
 }
