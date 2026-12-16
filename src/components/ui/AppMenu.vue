@@ -2,19 +2,25 @@
 /**
  * AppMenu
  * A dropdown menu positioned relative to a trigger.
+ * Built on Reka UI's DropdownMenu for proper keyboard nav, outside-click,
+ * typeahead, focus management, and viewport-aware positioning.
  *
- * @prop items   Array<{ label: string, icon?: string (AppIcon name), danger?: boolean, divider?: boolean, disabled?: boolean }>
- * @prop open    v-model for open state
+ * @prop items   Array<{ label, icon?: string (AppIcon name), danger?, divider?, disabled? }>
+ * @prop open    v-model:open for open state
  * @prop align   'left' (default) | 'right'
  * @prop wide    Wider min-width (220px)
  *
- * Slot "trigger": the element that opens the menu
+ * Slot "trigger": the element that opens the menu (single root element required)
  * Emits: 'update:open', 'select' (item)
- *
- * Keyboard: Up/Down arrows move between items; Home/End jump to first/last;
- * Enter/Space activates focused item; Tab or Escape closes and returns focus to trigger.
  */
-import { ref, watch, nextTick } from 'vue'
+import {
+  DropdownMenuRoot,
+  DropdownMenuTrigger,
+  DropdownMenuPortal,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from 'reka-ui'
 import AppIcon from './AppIcon.vue'
 
 const props = defineProps({
@@ -23,134 +29,74 @@ const props = defineProps({
   align: { type: String, default: 'left', validator: (v) => ['left', 'right'].includes(v) },
   wide:  { type: Boolean, default: false },
 })
+
 const emit = defineEmits(['update:open', 'select'])
 
-const triggerRef = ref(null)
-const menuRef    = ref(null)
-
-function getItems() {
-  return menuRef.value
-    ? [...menuRef.value.querySelectorAll('[role="menuitem"]:not([aria-disabled="true"])')]
-    : []
-}
-
-function focusTrigger() {
-  const el = triggerRef.value?.querySelector('button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])')
-  el?.focus()
-}
-
-watch(() => props.open, (val) => {
-  if (val) nextTick(() => getItems()[0]?.focus())
-})
-
-function select(item) {
-  if (item.disabled || item.divider) return
-  emit('select', item)
-  emit('update:open', false)
-}
-
-function onMenuKeydown(e) {
-  const items = getItems()
-  if (!items.length) return
-  const cur = items.indexOf(document.activeElement)
-
-  switch (e.key) {
-    case 'ArrowDown':
-      e.preventDefault()
-      items[(cur + 1) % items.length].focus()
-      break
-    case 'ArrowUp':
-      e.preventDefault()
-      items[(cur - 1 + items.length) % items.length].focus()
-      break
-    case 'Home':
-      e.preventDefault()
-      items[0].focus()
-      break
-    case 'End':
-      e.preventDefault()
-      items[items.length - 1].focus()
-      break
-    case 'Enter':
-    case ' ':
-      e.preventDefault()
-      document.activeElement?.click()
-      break
-    case 'Escape':
-      e.preventDefault()
-      e.stopPropagation()
-      emit('update:open', false)
-      nextTick(focusTrigger)
-      break
-    case 'Tab':
-      e.preventDefault()
-      emit('update:open', false)
-      nextTick(focusTrigger)
-      break
-  }
-}
+// Map external 'left'/'right' to Reka's 'start'/'end' alignment
+const rekaAlign = { left: 'start', right: 'end' }
 </script>
 
 <template>
-  <div class="menu-wrap">
-    <div
-      ref="triggerRef"
-      :aria-haspopup="'menu'"
-      :aria-expanded="open"
-      @click="emit('update:open', !open)"
-    >
+  <DropdownMenuRoot
+    :open="open"
+    @update:open="emit('update:open', $event)"
+  >
+    <DropdownMenuTrigger as-child>
       <slot name="trigger" />
-    </div>
-    <div
-      v-if="open"
-      ref="menuRef"
-      :class="['menu', align === 'right' ? 'menu--right' : '', wide ? 'menu--wide' : '']"
-      role="menu"
-      @keydown="onMenuKeydown"
-    >
-      <template v-for="(item, i) in items" :key="i">
-        <div v-if="item.divider" class="menu-divider" role="separator" />
-        <div
-          v-else
-          :class="['menu-item', item.icon ? 'menu-item--icon' : '', item.danger ? 'menu-item--danger' : '', item.disabled ? 'menu-item--disabled' : '']"
-          role="menuitem"
-          :aria-disabled="item.disabled || undefined"
-          :tabindex="item.disabled ? undefined : -1"
-          @click="select(item)"
-        >
-          <span v-if="item.icon" class="menu-item__icon" aria-hidden="true">
-            <AppIcon :name="item.icon" :size="16" />
-          </span>
-          {{ item.label }}
-        </div>
-      </template>
-    </div>
-  </div>
+    </DropdownMenuTrigger>
+
+    <DropdownMenuPortal>
+      <DropdownMenuContent
+        :align="rekaAlign[align]"
+        :side-offset="4"
+        :class="['gs-menu', wide ? 'gs-menu--wide' : '']"
+      >
+        <template v-for="(item, i) in items" :key="i">
+          <DropdownMenuSeparator v-if="item.divider" class="gs-menu-sep" />
+          <DropdownMenuItem
+            v-else
+            :disabled="item.disabled"
+            :class="['gs-menu-item',
+              item.icon   ? 'gs-menu-item--icon'   : '',
+              item.danger ? 'gs-menu-item--danger'  : '']"
+            @select="emit('select', item)"
+          >
+            <span v-if="item.icon" class="gs-menu-item__icon" aria-hidden="true">
+              <AppIcon :name="item.icon" :size="16" />
+            </span>
+            {{ item.label }}
+          </DropdownMenuItem>
+        </template>
+      </DropdownMenuContent>
+    </DropdownMenuPortal>
+  </DropdownMenuRoot>
 </template>
 
-<style scoped>
-.menu-wrap { position: relative; display: inline-flex; }
-
-/* matches ds-menu from MenuPage */
-.menu {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 100;
+<!-- Not scoped: DropdownMenuContent is teleported to <body> by Reka UI -->
+<style>
+.gs-menu {
   display: inline-flex;
   flex-direction: column;
-  background: #fff;
-  border: 1px solid #e6e6e7;
+  background: var(--grey-00);
   border-radius: 4px;
-  box-shadow: 0 4px 7.5px rgba(0,0,0,.24);
+  box-shadow:
+    inset 0 0 0 1px var(--grey-20),
+    0 4px 7.5px rgba(0, 0, 0, 0.24);
   padding: 4px;
   min-width: 180px;
+  z-index: 100;
+  outline: none;
 }
-.menu--right { left: auto; right: 0; }
-.menu--wide  { min-width: 220px; }
+.gs-menu--wide { min-width: 220px; }
 
-/* matches ds-menu-item from MenuPage */
-.menu-item {
+/* Enter animation */
+@keyframes gs-menu-in {
+  from { opacity: 0; transform: scale(0.97); }
+  to   { opacity: 1; transform: scale(1); }
+}
+.gs-menu[data-state="open"] { animation: gs-menu-in 100ms ease; }
+
+.gs-menu-item {
   display: flex;
   align-items: center;
   gap: 0;
@@ -158,31 +104,31 @@ function onMenuKeydown(e) {
   padding: 8px;
   border-radius: 2px;
   font-size: 14px;
-  color: #36383b;
+  color: var(--grey-90);
   font-family: 'Inter', sans-serif;
   cursor: pointer;
-  transition: background 80ms;
-  box-sizing: border-box;
   user-select: none;
-  width: 100%;
+  outline: none;
 }
-.menu-item:hover:not(.menu-item--disabled)  { background: #f1f1f2; }
-.menu-item--icon  { gap: 12px; }
-.menu-item--danger { color: #b91c1c; }
-.menu-item--disabled { color: var(--grey-40); cursor: not-allowed; }
+/* Reka sets data-highlighted on the focused/hovered item */
+.gs-menu-item[data-highlighted]              { background: var(--grey-10); }
+.gs-menu-item[data-disabled]                 { color: var(--grey-40); cursor: not-allowed; }
+.gs-menu-item--icon                          { gap: 12px; }
+.gs-menu-item--danger                        { color: var(--red-80); }
+.gs-menu-item--danger[data-highlighted]      { background: var(--red-10); }
 
-.menu-item__icon {
+.gs-menu-item__icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 16px;
   height: 16px;
   flex-shrink: 0;
-  color: #5d6065;
+  color: var(--grey-70);
 }
-.menu-item--danger .menu-item__icon { color: #b91c1c; }
+.gs-menu-item--danger .gs-menu-item__icon { color: var(--red-80); }
 
-.menu-divider {
+.gs-menu-sep {
   height: 1px;
   background: var(--grey-10);
   margin: 4px 0;
